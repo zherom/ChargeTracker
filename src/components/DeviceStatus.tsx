@@ -1,4 +1,5 @@
 import { estimateCharge, RESERVE_PERCENT } from '../domain/charge.ts'
+import { averageIntervalDays } from '../domain/frequency.ts'
 import { newestFirst, type Device, type EMoto, type TrackerEvent } from '../domain/model.ts'
 import { daysBetween, nextChargeDay } from '../domain/reminder.ts'
 import { formatDateTime, formatDay, formatNumber, formatPrice, nowLocal } from '../format.ts'
@@ -30,6 +31,23 @@ export function DeviceStatus({ device, events }: Props) {
             : 'Noch kein Wechsel erfasst'}
         </p>
       )
+    case 'plain':
+      return null
+    case 'consumable': {
+      const verb = device.renewal === 'refill' ? 'nachgefüllt' : 'getauscht'
+      if (!last) return <p className="status">Noch nicht {verb}</p>
+      const days = averageIntervalDays(events)
+      return (
+        <div className="status">
+          <p>
+            Zuletzt {verb} {formatDay(last.date)}
+          </p>
+          {days !== null && (
+            <p>{days === 1 ? 'Im Schnitt jeden Tag' : `Im Schnitt alle ${formatNumber(days)} Tage`}</p>
+          )}
+        </div>
+      )
+    }
     case 'car':
       return (
         <p className="status">

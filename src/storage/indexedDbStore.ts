@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
-import type { Device, TrackerEvent } from '../domain/model.ts'
+import { consumablesOf, type Device, type TrackerEvent } from '../domain/model.ts'
 import type { TrackerStore } from './store.ts'
 
 interface Schema extends DBSchema {
@@ -29,17 +29,22 @@ export async function openIndexedDbStore(name = 'chargetracker'): Promise<Tracke
       return { devices, events }
     },
 
-    async saveDevice(device) {
-      await db.put('devices', device)
+    async saveDevices(devices) {
+      const tx = db.transaction('devices', 'readwrite')
+      await Promise.all([...devices.map((device) => tx.store.put(device)), tx.done])
     },
 
     async deleteDevice(id) {
       const tx = db.transaction(['devices', 'events'], 'readwrite')
+      const devices = tx.objectStore('devices')
       const events = tx.objectStore('events')
-      const eventIds = await events.index('deviceId').getAllKeys(id)
+      const ids = [id, ...consumablesOf(id, await devices.getAll()).map((item) => item.id)]
+      const eventIds = await Promise.all(
+        ids.map((deviceId) => events.index('deviceId').getAllKeys(deviceId)),
+      )
       await Promise.all([
-        tx.objectStore('devices').delete(id),
-        ...eventIds.map((eventId) => events.delete(eventId)),
+        ...ids.map((deviceId) => devices.delete(deviceId)),
+        ...eventIds.flat().map((eventId) => events.delete(eventId)),
         tx.done,
       ])
     },

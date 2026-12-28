@@ -16,10 +16,27 @@ const refuel = (id: string, deviceId: string): TrackerEvent => ({
   pricePerLiter: 1.7,
   odometerKm: null,
 })
+const consumable = (id: string, parentId: string): Device => ({
+  ...stamps,
+  id,
+  parentId,
+  kind: 'consumable',
+  name: id,
+  note: '',
+  renewal: 'refill',
+})
+const renewal = (id: string, deviceId: string): TrackerEvent => ({
+  ...stamps,
+  id,
+  deviceId,
+  type: 'renewal',
+  date: '2026-05-01T08:00',
+  note: '',
+})
 
 it('behält Daten nach dem erneuten Öffnen', async () => {
   const store = await openIndexedDbStore('reopen')
-  await store.saveDevice(device('a'))
+  await store.saveDevices([device('a')])
   await store.saveEvent(refuel('1', 'a'))
   await store.saveEvent({ ...refuel('1', 'a'), note: 'geändert' })
 
@@ -30,11 +47,11 @@ it('behält Daten nach dem erneuten Öffnen', async () => {
   })
 })
 
-it('löscht mit einem Gerät nur dessen Ereignisse', async () => {
+it('löscht mit einem Gerät nur dessen Verbrauchsmaterial und Ereignisse', async () => {
   const store = await openIndexedDbStore('delete')
   await store.replaceAll({
-    devices: [device('a'), device('b')],
-    events: [refuel('1', 'a'), refuel('2', 'a'), refuel('3', 'b')],
+    devices: [device('a'), device('b'), consumable('c', 'a')],
+    events: [refuel('1', 'a'), refuel('2', 'a'), refuel('3', 'b'), renewal('4', 'c')],
   })
   await store.deleteDevice('a')
   expect(await store.load()).toEqual({ devices: [device('b')], events: [refuel('3', 'b')] })

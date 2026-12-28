@@ -11,7 +11,7 @@ import {
 } from '../domain/model.ts'
 import { newEntry, touchEntry } from '../domain/newEntry.ts'
 import { findOdometerConflict, odometerPoints } from '../domain/odometer.ts'
-import { EVENT_LABELS, formatDateTime, formatNumber, nowLocal, toInput } from '../format.ts'
+import { eventLabel, formatDateTime, formatNumber, fullName, nowLocal, toInput } from '../format.ts'
 import { FormReader, parseNumber, type FormErrors } from '../formReader.ts'
 import { useTracker } from '../TrackerContext.tsx'
 import { NotFound } from './NotFound.tsx'
@@ -38,7 +38,7 @@ interface FormProps {
 
 function EventForm({ device, type, existing }: FormProps) {
   const navigate = useNavigate()
-  const { events: allEvents, saveEvent, deleteEvent } = useTracker()
+  const { devices, events: allEvents, saveEvent, deleteEvent } = useTracker()
   const [errors, setErrors] = useState<FormErrors>({})
 
   const deviceUrl = `/geraet/${device.id}`
@@ -74,9 +74,9 @@ function EventForm({ device, type, existing }: FormProps) {
 
   return (
     <>
-      <p className="kicker">{device.name}</p>
+      <p className="kicker">{fullName(device, devices)}</p>
       <h1>
-        {EVENT_LABELS[type]} {existing ? 'bearbeiten' : 'erfassen'}
+        {eventLabel(type, device)} {existing ? 'bearbeiten' : 'erfassen'}
       </h1>
       <form onSubmit={submit} noValidate>
         <Field
@@ -274,6 +274,7 @@ function readEvent(
   const odometerRules = { min: 0, thousands: true }
   switch (type) {
     case 'gadgetCharge':
+    case 'renewal':
       return { ...base, type }
     case 'batteryChange':
       return { ...base, type, brand: form.requiredText('brand') }

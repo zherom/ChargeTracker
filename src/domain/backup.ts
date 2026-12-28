@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { deviceSchema, EVENT_TYPES, eventSchema, type TrackerData } from './model.ts'
+import { deviceSchema, EVENT_TYPES, eventSchema, type DeviceKind, type TrackerData } from './model.ts'
 
 const FORMAT = 'chargetracker'
 const VERSION = 1
@@ -67,9 +67,16 @@ function mergeById<T extends { id: string; updatedAt: string }>(current: T[], in
 
 /** Prüft, was die Schemas nicht sehen: eindeutige IDs und die Bezüge zwischen den Listen. */
 function assertConsistent({ devices, events }: TrackerData): void {
-  const kinds = new Map(devices.map((device) => [device.id, device.kind]))
+  const kinds = new Map<string, DeviceKind>(devices.map((device) => [device.id, device.kind]))
   if (kinds.size !== devices.length || new Set(events.map((e) => e.id)).size !== events.length) {
     throw new ImportError('Die Datei enthält doppelte IDs.')
+  }
+  for (const device of devices) {
+    if (device.kind !== 'consumable') continue
+    const parentKind = kinds.get(device.parentId)
+    if (!parentKind || parentKind === 'consumable') {
+      throw new ImportError(`Zum Verbrauchsmaterial „${device.name}“ fehlt das Gerät.`)
+    }
   }
   for (const event of events) {
     const kind = kinds.get(event.deviceId)

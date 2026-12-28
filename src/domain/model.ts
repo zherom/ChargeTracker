@@ -18,6 +18,8 @@ const deviceBase = {
   id: z.string().min(1),
   name: z.string().min(1),
   note: z.string(),
+  /** Name der Gruppe. Fehlt bei Geräten ohne Gruppe und in älteren Daten. */
+  group: z.string().min(1).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 }
@@ -34,6 +36,24 @@ export const batteryDeviceSchema = z.object({
   /** z. B. "AA" */
   batteryType: z.string(),
   batteryCount: z.number().int().positive(),
+})
+
+/** Hat selbst nichts zu erfassen, nur sein Verbrauchsmaterial, z. B. ein Sprudler. */
+export const plainDeviceSchema = z.object({
+  ...deviceBase,
+  kind: z.literal('plain'),
+})
+
+/**
+ * Etwas, das nachgefüllt oder getauscht wird, z. B. Seife oder eine Kartusche.
+ * Gehört immer zu einem Gerät und steht dort, deshalb hat es keine eigene Gruppe.
+ */
+export const consumableSchema = z.object({
+  ...deviceBase,
+  kind: z.literal('consumable'),
+  group: z.undefined().optional(),
+  parentId: z.string().min(1),
+  renewal: z.enum(['refill', 'replace']),
 })
 
 export const carSchema = z.object({
@@ -58,6 +78,8 @@ export const deviceSchema = z.discriminatedUnion('kind', [
   batteryDeviceSchema,
   carSchema,
   emotoSchema,
+  plainDeviceSchema,
+  consumableSchema,
 ])
 
 const eventBase = {
@@ -72,6 +94,7 @@ const eventBase = {
 export const eventSchema = z.discriminatedUnion('type', [
   z.object({ ...eventBase, type: z.literal('gadgetCharge') }),
   z.object({ ...eventBase, type: z.literal('batteryChange'), brand: z.string().min(1) }),
+  z.object({ ...eventBase, type: z.literal('renewal') }),
   z.object({
     ...eventBase,
     type: z.literal('refuel'),
@@ -101,6 +124,7 @@ export type Device = z.infer<typeof deviceSchema>
 export type DeviceKind = Device['kind']
 export type EMoto = Extract<Device, { kind: 'emoto' }>
 export type Gadget = Extract<Device, { kind: 'gadget' }>
+export type Consumable = Extract<Device, { kind: 'consumable' }>
 export type TrackerEvent = z.infer<typeof eventSchema>
 export type EventType = TrackerEvent['type']
 export type EventOf<T extends EventType> = Extract<TrackerEvent, { type: T }>
@@ -111,11 +135,21 @@ export interface TrackerData {
 }
 
 /** Welche Ereignisse zu welcher Geräteart gehören. Das erste ist die Voreinstellung. */
-export const EVENT_TYPES: Record<DeviceKind, readonly [EventType, ...EventType[]]> = {
+export const EVENT_TYPES: Record<DeviceKind, readonly EventType[]> = {
   gadget: ['gadgetCharge'],
   battery: ['batteryChange'],
   car: ['refuel'],
   emoto: ['emotoCharge', 'emotoReading'],
+  plain: [],
+  consumable: ['renewal'],
+}
+
+/** Das Verbrauchsmaterial eines Geräts, nach Name. */
+export function consumablesOf(parentId: string, devices: Device[]): Consumable[] {
+  return devices
+    .filter((device) => device.kind === 'consumable')
+    .filter((consumable) => consumable.parentId === parentId)
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
 /** Neueste zuerst. Bei gleichem Zeitpunkt entscheidet die Reihenfolge der Eingabe. */

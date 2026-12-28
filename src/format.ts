@@ -1,18 +1,43 @@
-import type { DeviceKind, EventType } from './domain/model.ts'
+import type { Device, DeviceKind, EventType } from './domain/model.ts'
 
 export const KIND_LABELS: Record<DeviceKind, string> = {
   gadget: 'Gadget mit Akku',
   battery: 'Gerät mit Batterien',
   car: 'Benzinauto',
   emoto: 'E-Motorrad',
+  plain: 'Gerät ohne Akku',
+  consumable: 'Verbrauchsmaterial',
 }
 
-export const EVENT_LABELS: Record<EventType, string> = {
+/** Arten, die für sich stehen. Verbrauchsmaterial gibt es nur an einem Gerät. */
+export const STANDALONE_KINDS: DeviceKind[] = (Object.keys(KIND_LABELS) as DeviceKind[]).filter(
+  (kind) => kind !== 'consumable',
+)
+
+const EVENT_LABELS: Record<Exclude<EventType, 'renewal'>, string> = {
   gadgetCharge: 'Ladung',
   batteryChange: 'Batteriewechsel',
   refuel: 'Tanken',
   emotoCharge: 'Ladung',
   emotoReading: 'Stand',
+}
+
+export function eventLabel(type: EventType, device: Device): string {
+  if (type !== 'renewal') return EVENT_LABELS[type]
+  return device.kind === 'consumable' && device.renewal === 'replace' ? 'Tausch' : 'Nachfüllen'
+}
+
+/** Name mit Gruppe oder, bei Verbrauchsmaterial, mit seinem Gerät. */
+export function fullName(device: Device, devices: Device[]): string {
+  const prefix =
+    device.kind === 'consumable'
+      ? devices.find((candidate) => candidate.id === device.parentId)?.name
+      : device.group
+  return prefix ? `${prefix}: ${device.name}` : device.name
+}
+
+export function groupUrl(name: string): string {
+  return `/gruppe/${encodeURIComponent(name)}`
 }
 
 export function formatNumber(value: number, maximumFractionDigits = 0): string {
