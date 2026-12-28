@@ -39,6 +39,9 @@ npm run lint
 npm run build   # Typprüfung und Build nach dist/
 ```
 
+Jeder Push auf `main` wird geprüft und auf GitHub Pages veröffentlicht. Dafür muss in den
+Repo-Einstellungen unter Pages als Quelle „GitHub Actions“ eingestellt sein.
+
 ## Aufbau
 
 - `src/domain`: Datenmodell und Berechnungen, ohne React und ohne Browser
