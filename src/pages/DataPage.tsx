@@ -95,5 +95,10 @@ export function DataPage() {
 
 function countText({ devices, events }: TrackerData): string {
   const eventText = events.length === 1 ? '1 Ereignis' : `${events.length} Ereignisse`
-  return `${devices.length === 1 ? '1 Gerät' : `${devices.length} Geräte`} und ${eventText}`
+  const consumables = devices.filter((device) => device.kind === 'consumable').length
+  const count = devices.length - consumables
+  const deviceText = count === 1 ? '1 Gerät' : `${count} Geräte`
+  return consumables > 0
+    ? `${deviceText}, ${consumables}-mal Verbrauchsmaterial und ${eventText}`
+    : `${deviceText} und ${eventText}`
 }

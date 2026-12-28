@@ -5,48 +5,69 @@ import { groupNames } from '../domain/groups.ts'
 import type { Device, DeviceKind, EMoto, TrackerEvent } from '../domain/model.ts'
 import { newEntry, touchEntry } from '../domain/newEntry.ts'
 import { findOdometerConflict, odometerPoints, START_POINT_ID } from '../domain/odometer.ts'
-import { formatDateTime, formatNumber, KIND_LABELS, nowLocal, toInput } from '../format.ts'
+import { formatDateTime, formatNumber, KIND_LABELS, nowLocal, STANDALONE_KINDS, toInput } from '../format.ts'
 import { FormReader, type FormErrors } from '../formReader.ts'
 import { useTracker } from '../TrackerContext.tsx'
 import { NotFound } from './NotFound.tsx'
 
-/** Legt ein Gerät an oder bearbeitet es. Die Art lässt sich später nicht mehr ändern. */
+/** Legt ein Gerät oder Verbrauchsmaterial an oder bearbeitet es. Die Art lässt sich später nicht mehr ändern. */
 export function DeviceFormPage() {
-  const { deviceId } = useParams()
+  const { deviceId, parentId: parentParam } = useParams()
   const { devices, events } = useTracker()
   const device = devices.find((candidate) => candidate.id === deviceId)
   if (deviceId && !device) return <NotFound />
+
+  const parentId = device?.kind === 'consumable' ? device.parentId : parentParam
+  const parent = devices.find((candidate) => candidate.id === parentId)
+  if (parentId && (!parent || parent.kind === 'consumable')) return <NotFound />
   return (
-    <DeviceForm device={device} events={events.filter((event) => event.deviceId === deviceId)} />
+    <DeviceForm
+      device={device}
+      parent={parent}
+      events={events.filter((event) => event.deviceId === deviceId)}
+    />
   )
 }
 
-function DeviceForm({ device, events }: { device: Device | undefined; events: TrackerEvent[] }) {
+interface FormProps {
+  device: Device | undefined
+  /** Das zugehörige Gerät, nur bei Verbrauchsmaterial. */
+  parent: Device | undefined
+  events: TrackerEvent[]
+}
+
+function DeviceForm({ device, parent, events }: FormProps) {
   const navigate = useNavigate()
   const { devices, saveDevices } = useTracker()
-  const [kind, setKind] = useState<DeviceKind>(device?.kind ?? 'gadget')
+  const [kind, setKind] = useState<DeviceKind>(device?.kind ?? (parent ? 'consumable' : 'gadget'))
   const [errors, setErrors] = useState<FormErrors>({})
+
+  const cancelTarget = device ?? parent
+  const cancelUrl = cancelTarget ? `/geraet/${cancelTarget.id}` : '/'
 
   // Die Eingabefelder verwalten ihren Wert selbst (defaultValue statt v-model),
   // gelesen wird das Formular erst beim Abschicken.
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormReader(event.currentTarget)
-    const entry = readDevice(form, kind, device, events)
+    const entry = readDevice(form, kind, device, parent, events)
     setErrors(form.errors)
     if (form.valid && (await saveDevices([entry]))) {
-      await navigate(`/geraet/${entry.id}`, { replace: true })
+      await navigate(`/geraet/${parent?.id ?? entry.id}`, { replace: true })
     }
   }
 
   return (
     <>
-      <h1>{device ? `${device.name} bearbeiten` : 'Neues Gerät'}</h1>
+      {parent && <p className="kicker">{parent.name}</p>}
+      <h1>
+        {device ? `${device.name} bearbeiten` : parent ? 'Neues Verbrauchsmaterial' : 'Neues Gerät'}
+      </h1>
       <form onSubmit={submit} noValidate>
-        {!device && (
+        {!device && !parent && (
           <fieldset className="choices">
             <legend>Art</legend>
-            {(Object.keys(KIND_LABELS) as DeviceKind[]).map((option) => (
+            {STANDALONE_KINDS.map((option) => (
               <label key={option}>
                 <input
                   type="radio"
@@ -64,14 +85,16 @@ function DeviceForm({ device, events }: { device: Device | undefined; events: Tr
         )}
 
         <Field name="name" label="Name" errors={errors} defaultValue={device?.name} />
-        <Field
-          name="group"
-          label="Gruppe (optional)"
-          hint="Geräte mit derselben Gruppe stehen in der Übersicht zusammen."
-          errors={errors}
-          suggestions={groupNames(devices)}
-          defaultValue={device?.group}
-        />
+        {!parent && (
+          <Field
+            name="group"
+            label="Gruppe (optional)"
+            hint="Geräte mit derselben Gruppe stehen in der Übersicht zusammen."
+            errors={errors}
+            suggestions={groupNames(devices)}
+            defaultValue={device?.group}
+          />
+        )}
 
         {kind === 'gadget' && (
           <NumberField
@@ -132,7 +155,7 @@ function DeviceForm({ device, events }: { device: Device | undefined; events: Tr
           <button type="submit" className="primary">
             Speichern
           </button>
-          <Link to={device ? `/geraet/${device.id}` : '/'} className="button">
+          <Link to={cancelUrl} className="button">
             Abbrechen
           </Link>
         </div>
@@ -211,19 +234,21 @@ function readDevice(
   form: FormReader,
   kind: DeviceKind,
   existing: Device | undefined,
+  parent: Device | undefined,
   events: TrackerEvent[],
 ): Device {
   const base = {
     ...(existing ? touchEntry(existing) : newEntry()),
     name: form.requiredText('name'),
-    group: form.text('group') || undefined,
     note: form.text('note'),
   }
+  const group = form.text('group') || undefined
   switch (kind) {
     case 'gadget':
       return {
         ...base,
         kind,
+        group,
         reminderIntervalDays: form.number('reminderIntervalDays', {
           integer: true,
           positive: true,
@@ -234,17 +259,26 @@ function readDevice(
       return {
         ...base,
         kind,
+        group,
         batteryType: form.text('batteryType'),
         batteryCount: form.number('batteryCount', { integer: true, positive: true }),
       }
     case 'consumable':
-      return { ...base, kind, renewal: form.text('renewal') === 'replace' ? 'replace' : 'refill' }
+      if (!parent) throw new Error('Verbrauchsmaterial braucht ein Gerät.')
+      return {
+        ...base,
+        kind,
+        parentId: parent.id,
+        renewal: form.text('renewal') === 'replace' ? 'replace' : 'refill',
+      }
     case 'car':
-      return { ...base, kind }
+    case 'plain':
+      return { ...base, kind, group }
     case 'emoto': {
       const moto: EMoto = {
         ...base,
         kind,
+        group,
         capacityKwh: form.optionalNumber('capacityKwh', { positive: true }),
         rangeKm: form.number('rangeKm', { positive: true }),
         chargePowerW: form.number('chargePowerW', { positive: true, thousands: true }),

@@ -38,7 +38,7 @@ interface FormProps {
 
 function EventForm({ device, type, existing }: FormProps) {
   const navigate = useNavigate()
-  const { events: allEvents, saveEvent, deleteEvent } = useTracker()
+  const { devices, events: allEvents, saveEvent, deleteEvent } = useTracker()
   const [errors, setErrors] = useState<FormErrors>({})
 
   const deviceUrl = `/geraet/${device.id}`
@@ -74,7 +74,7 @@ function EventForm({ device, type, existing }: FormProps) {
 
   return (
     <>
-      <p className="kicker">{fullName(device)}</p>
+      <p className="kicker">{fullName(device, devices)}</p>
       <h1>
         {eventLabel(type, device)} {existing ? 'bearbeiten' : 'erfassen'}
       </h1>

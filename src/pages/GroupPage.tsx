@@ -13,7 +13,9 @@ export function GroupPage() {
   const { devices, saveDevices } = useTracker()
   const [errors, setErrors] = useState<FormErrors>({})
 
-  const members = devices.filter((device) => device.group === name)
+  const members = devices
+    .filter((device) => device.kind !== 'consumable')
+    .filter((device) => device.group === name)
   if (!name || members.length === 0) return <NotFound />
 
   async function moveTo(group: string | undefined) {

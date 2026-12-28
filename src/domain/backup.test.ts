@@ -15,6 +15,15 @@ const refuel: TrackerEvent = {
   pricePerLiter: 1.759,
   odometerKm: null,
 }
+const soap: Device = {
+  ...stamps,
+  id: 'soap',
+  kind: 'consumable',
+  parentId: 'car',
+  name: 'Seife',
+  note: '',
+  renewal: 'refill',
+}
 const data: TrackerData = { devices: [car], events: [refuel] }
 
 function exported(content: object): string {
@@ -32,6 +41,7 @@ describe('Export und Import', () => {
     ['neuere Formate', JSON.stringify({ format: 'chargetracker', version: 2 }), /Format 2/],
     ['ungültige Werte', exported({ devices: [car], events: [{ ...refuel, liters: -1 }] }), /events\.0\.liters/],
     ['Ereignisse ohne Gerät', exported({ devices: [], events: [refuel] }), /fehlt das Gerät/],
+    ['Verbrauchsmaterial ohne Gerät', exported({ devices: [soap], events: [] }), /„Seife“ fehlt das Gerät/],
     ['doppelte IDs', exported({ devices: [car, car], events: [] }), /doppelte IDs/],
     [
       'Ereignisse der falschen Geräteart',
@@ -50,9 +60,7 @@ it('liest Dateien ohne Gruppen und behält Gruppe und Verbrauchsmaterial beim Ex
   expect(parseBackup(exported({ devices: [car], events: [refuel] }))).toEqual(data)
 
   const grouped: TrackerData = {
-    devices: [
-      { ...stamps, id: 'soap', kind: 'consumable', name: 'Seife', note: '', group: 'Bad', renewal: 'refill' },
-    ],
+    devices: [{ ...car, group: 'Garage' }, soap],
     events: [{ ...stamps, id: 'r', deviceId: 'soap', type: 'renewal', date: refuel.date, note: '' }],
   }
   expect(parseBackup(serializeBackup(grouped, new Date()))).toEqual(grouped)

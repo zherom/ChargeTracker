@@ -27,6 +27,7 @@ export function App() {
           <Route path="/neu" element={<DeviceFormPage />} />
           <Route path="/geraet/:deviceId" element={<DevicePage />} />
           <Route path="/geraet/:deviceId/bearbeiten" element={<DeviceFormPage />} />
+          <Route path="/geraet/:parentId/verbrauchsmaterial/neu" element={<DeviceFormPage />} />
           <Route path="/geraet/:deviceId/neu/:type" element={<EventFormPage />} />
           <Route path="/geraet/:deviceId/ereignis/:eventId" element={<EventFormPage />} />
           <Route path="/gruppe/:name" element={<GroupPage />} />

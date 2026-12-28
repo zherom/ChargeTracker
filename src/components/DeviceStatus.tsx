@@ -31,6 +31,8 @@ export function DeviceStatus({ device, events }: Props) {
             : 'Noch kein Wechsel erfasst'}
         </p>
       )
+    case 'plain':
+      return null
     case 'consumable': {
       const verb = device.renewal === 'refill' ? 'nachgefüllt' : 'getauscht'
       if (!last) return <p className="status">Noch nicht {verb}</p>

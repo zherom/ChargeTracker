@@ -3,10 +3,16 @@ import type { Device, DeviceKind, EventType } from './domain/model.ts'
 export const KIND_LABELS: Record<DeviceKind, string> = {
   gadget: 'Gadget mit Akku',
   battery: 'Gerät mit Batterien',
-  consumable: 'Verbrauchsmaterial',
   car: 'Benzinauto',
   emoto: 'E-Motorrad',
+  plain: 'Gerät ohne Akku',
+  consumable: 'Verbrauchsmaterial',
 }
+
+/** Arten, die für sich stehen. Verbrauchsmaterial gibt es nur an einem Gerät. */
+export const STANDALONE_KINDS: DeviceKind[] = (Object.keys(KIND_LABELS) as DeviceKind[]).filter(
+  (kind) => kind !== 'consumable',
+)
 
 const EVENT_LABELS: Record<Exclude<EventType, 'renewal'>, string> = {
   gadgetCharge: 'Ladung',
@@ -21,9 +27,13 @@ export function eventLabel(type: EventType, device: Device): string {
   return device.kind === 'consumable' && device.renewal === 'replace' ? 'Tausch' : 'Nachfüllen'
 }
 
-/** Name mit Gruppe, für alle Stellen, an denen die Gruppe nicht schon zu sehen ist. */
-export function fullName(device: Device): string {
-  return device.group ? `${device.group}: ${device.name}` : device.name
+/** Name mit Gruppe oder, bei Verbrauchsmaterial, mit seinem Gerät. */
+export function fullName(device: Device, devices: Device[]): string {
+  const prefix =
+    device.kind === 'consumable'
+      ? devices.find((candidate) => candidate.id === device.parentId)?.name
+      : device.group
+  return prefix ? `${prefix}: ${device.name}` : device.name
 }
 
 export function groupUrl(name: string): string {

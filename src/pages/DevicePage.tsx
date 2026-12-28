@@ -1,7 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router'
+import { DeviceEntry } from '../components/DeviceEntry.tsx'
 import { DeviceStatus } from '../components/DeviceStatus.tsx'
 import { chargedKwh } from '../domain/charge.ts'
-import { EVENT_TYPES, newestFirst, type Device, type TrackerEvent } from '../domain/model.ts'
+import { consumablesOf, EVENT_TYPES, newestFirst, type Device, type TrackerEvent } from '../domain/model.ts'
 import {
   eventLabel,
   formatDateTime,
@@ -22,17 +23,32 @@ export function DevicePage() {
   const device = devices.find((candidate) => candidate.id === deviceId)
   if (!device) return <NotFound />
   const events = allEvents.filter((event) => event.deviceId === device.id).toSorted(newestFirst)
+  const consumables = consumablesOf(device.id, devices)
+  const parent =
+    device.kind === 'consumable'
+      ? devices.find((candidate) => candidate.id === device.parentId)
+      : undefined
+
+  const noun = device.kind === 'consumable' ? 'Verbrauchsmaterial' : 'Gerät'
+  const eventTypes = EVENT_TYPES[device.kind]
 
   async function remove(target: Device) {
-    const question = `„${fullName(target)}“ mit allen Ereignissen (${events.length}) löschen?`
+    const contents = consumables.length > 0 ? 'Verbrauchsmaterial und allen Ereignissen' : 'allen Ereignissen'
+    const question = `„${fullName(target, devices)}“ mit ${contents} löschen?`
     if (window.confirm(question) && (await deleteDevice(target.id))) {
-      await navigate('/', { replace: true })
+      await navigate(parent ? `/geraet/${parent.id}` : '/', { replace: true })
     }
   }
 
   return (
     <>
       <p className="kicker">
+        {parent && (
+          <>
+            <Link to={`/geraet/${parent.id}`}>{parent.name}</Link>
+            {' · '}
+          </>
+        )}
         {device.group && `${device.group} · `}
         {KIND_LABELS[device.kind]}
       </p>
@@ -42,7 +58,7 @@ export function DevicePage() {
       {device.note && <p className="note">{device.note}</p>}
 
       <div className="actions">
-        {EVENT_TYPES[device.kind].map((type, index) => (
+        {eventTypes.map((type, index) => (
           <Link
             key={type}
             to={`/geraet/${device.id}/neu/${type}`}
@@ -53,8 +69,32 @@ export function DevicePage() {
         ))}
       </div>
 
-      <h2>Ereignisse</h2>
-      {events.length === 0 && <p>Noch keine Ereignisse.</p>}
+      {device.kind !== 'consumable' && (
+        <>
+          <h2>Verbrauchsmaterial</h2>
+          {consumables.length === 0 && (
+            <p>Was du an diesem Gerät nachfüllst oder tauschst, zum Beispiel Seife oder eine Kartusche.</p>
+          )}
+          <ul className="consumables">
+            {consumables.map((consumable) => (
+              <li key={consumable.id}>
+                <DeviceEntry device={consumable} heading="h3" />
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <Link
+              to={`/geraet/${device.id}/verbrauchsmaterial/neu`}
+              className={eventTypes.length === 0 ? 'button primary' : 'button'}
+            >
+              Verbrauchsmaterial hinzufügen
+            </Link>
+          </div>
+        </>
+      )}
+
+      {eventTypes.length > 0 && <h2>Ereignisse</h2>}
+      {eventTypes.length > 0 && events.length === 0 && <p>Noch keine Ereignisse.</p>}
       <ul className="events">
         {events.map((event) => (
           <li key={event.id}>
@@ -72,10 +112,10 @@ export function DevicePage() {
 
       <div className="actions">
         <Link to={`/geraet/${device.id}/bearbeiten`} className="button">
-          Gerät bearbeiten
+          {noun} bearbeiten
         </Link>
         <button type="button" className="danger" onClick={() => remove(device)}>
-          Gerät löschen
+          {noun} löschen
         </button>
       </div>
     </>
@@ -89,6 +129,7 @@ function describeDevice(device: Device): string {
     case 'battery':
       return `${device.batteryCount} × ${device.batteryType || 'Batterie'}`
     case 'consumable':
+    case 'plain':
     case 'car':
       return ''
     case 'emoto':
