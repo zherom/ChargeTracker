@@ -1,2 +1,51 @@
 # ChargeTracker
-Track the Battery Charges of my Gadgets
+
+Track the battery charges of my gadgets, the battery changes of my devices, and the refuelling and
+charging of my vehicles. The user interface is in German.
+
+Erfasst Ladungen, Batteriewechsel, Tank- und Ladevorgänge. Die App läuft ganz im Browser: ohne
+Konto, ohne Server, alle Daten liegen lokal in IndexedDB.
+
+## Was sie kann
+
+| Art | Ereignisse | Anzeige |
+|---|---|---|
+| Gadget mit Akku | Ladung | nächster Ladetermin |
+| Gerät mit Batterien | Wechsel mit Marke | letzter Wechsel |
+| Benzinauto | Liter, Preis pro Liter, Kilometerstand (optional) | letztes Tanken |
+| E-Motorrad | Ladung (Kilometerstand, Dauer, kWh, vollgeladen) und Stand | geschätzter Ladestand und Reichweite |
+
+Unter „Daten“ lässt sich alles als JSON exportieren und wieder importieren, entweder
+zusammengeführt mit dem vorhandenen Bestand oder als Ersatz dafür. Beim Zusammenführen werden
+Löschungen nicht übertragen.
+
+### Ladestand des E-Motorrads
+
+    neuer Stand = alter Stand − gefahrene km ÷ Reichweite + kWh × (1 − Ladeverlust) ÷ Akkukapazität
+
+Fehlen die gemessenen kWh, rechnet die App mit Ladedauer × üblicher Ladeleistung. „Vollgeladen“
+setzt den Stand auf 100 %, eine Korrektur auf den eingegebenen Wert. Die Schätzung wird immer aus
+allen Ereignissen neu berechnet, deshalb wirkt jede nachträgliche Änderung sofort.
+
+## Entwickeln
+
+Voraussetzung ist Node.js 22.22 oder neuer.
+
+```sh
+npm install
+npm run dev     # Entwicklungsserver
+npm test        # Tests
+npm run lint
+npm run build   # Typprüfung und Build nach dist/
+```
+
+## Aufbau
+
+- `src/domain`: Datenmodell und Berechnungen, ohne React und ohne Browser
+- `src/storage`: Interface `TrackerStore` und die Umsetzung mit IndexedDB
+- `src/TrackerContext.tsx`: lädt die Daten und stellt sie allen Komponenten bereit
+- `src/pages`, `src/components`: Oberfläche
+
+## Lizenz
+
+[MIT](LICENSE)
