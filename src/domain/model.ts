@@ -18,6 +18,8 @@ const deviceBase = {
   id: z.string().min(1),
   name: z.string().min(1),
   note: z.string(),
+  /** Name der Gruppe. Fehlt bei Geräten ohne Gruppe und in älteren Daten. */
+  group: z.string().min(1).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
 }
@@ -34,6 +36,13 @@ export const batteryDeviceSchema = z.object({
   /** z. B. "AA" */
   batteryType: z.string(),
   batteryCount: z.number().int().positive(),
+})
+
+/** Etwas, das nachgefüllt oder getauscht wird, z. B. Seife oder eine Kartusche. */
+export const consumableSchema = z.object({
+  ...deviceBase,
+  kind: z.literal('consumable'),
+  renewal: z.enum(['refill', 'replace']),
 })
 
 export const carSchema = z.object({
@@ -56,6 +65,7 @@ export const emotoSchema = z.object({
 export const deviceSchema = z.discriminatedUnion('kind', [
   gadgetSchema,
   batteryDeviceSchema,
+  consumableSchema,
   carSchema,
   emotoSchema,
 ])
@@ -72,6 +82,7 @@ const eventBase = {
 export const eventSchema = z.discriminatedUnion('type', [
   z.object({ ...eventBase, type: z.literal('gadgetCharge') }),
   z.object({ ...eventBase, type: z.literal('batteryChange'), brand: z.string().min(1) }),
+  z.object({ ...eventBase, type: z.literal('renewal') }),
   z.object({
     ...eventBase,
     type: z.literal('refuel'),
@@ -114,6 +125,7 @@ export interface TrackerData {
 export const EVENT_TYPES: Record<DeviceKind, readonly [EventType, ...EventType[]]> = {
   gadget: ['gadgetCharge'],
   battery: ['batteryChange'],
+  consumable: ['renewal'],
   car: ['refuel'],
   emoto: ['emotoCharge', 'emotoReading'],
 }

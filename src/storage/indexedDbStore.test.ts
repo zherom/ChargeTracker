@@ -19,7 +19,7 @@ const refuel = (id: string, deviceId: string): TrackerEvent => ({
 
 it('behält Daten nach dem erneuten Öffnen', async () => {
   const store = await openIndexedDbStore('reopen')
-  await store.saveDevice(device('a'))
+  await store.saveDevices([device('a')])
   await store.saveEvent(refuel('1', 'a'))
   await store.saveEvent({ ...refuel('1', 'a'), note: 'geändert' })
 

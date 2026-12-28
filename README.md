@@ -12,8 +12,13 @@ Konto, ohne Server, alle Daten liegen lokal in IndexedDB.
 |---|---|---|
 | Gadget mit Akku | Ladung | nächster Ladetermin |
 | Gerät mit Batterien | Wechsel mit Marke | letzter Wechsel |
+| Verbrauchsmaterial | Nachfüllen oder Tausch, nur mit Datum | zuletzt und durchschnittlicher Abstand |
 | Benzinauto | Liter, Preis pro Liter, Kilometerstand (optional) | letztes Tanken |
 | E-Motorrad | Ladung (Kilometerstand, Dauer, kWh, vollgeladen) und Stand | geschätzter Ladestand und Reichweite |
+
+Geräte lassen sich zu einer Gruppe zusammenfassen, etwa Akku und Seife eines Seifenspenders. Die
+Gruppe ordnet nur die Übersicht: Jedes Gerät gehört zu höchstens einer Gruppe und behält seine
+eigenen Ereignisse. Gespeichert wird sie als Name am Gerät, sie verschwindet mit ihrem letzten Gerät.
 
 Unter „Daten“ lässt sich alles als JSON exportieren und wieder importieren, entweder
 zusammengeführt mit dem vorhandenen Bestand oder als Ersatz dafür. Beim Zusammenführen werden

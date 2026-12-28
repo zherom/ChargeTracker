@@ -46,6 +46,18 @@ describe('Export und Import', () => {
   })
 })
 
+it('liest Dateien ohne Gruppen und behält Gruppe und Verbrauchsmaterial beim Export', () => {
+  expect(parseBackup(exported({ devices: [car], events: [refuel] }))).toEqual(data)
+
+  const grouped: TrackerData = {
+    devices: [
+      { ...stamps, id: 'soap', kind: 'consumable', name: 'Seife', note: '', group: 'Bad', renewal: 'refill' },
+    ],
+    events: [{ ...stamps, id: 'r', deviceId: 'soap', type: 'renewal', date: refuel.date, note: '' }],
+  }
+  expect(parseBackup(serializeBackup(grouped, new Date()))).toEqual(grouped)
+})
+
 describe('mergeData', () => {
   it('ergänzt Neues, behält Vorhandenes und nimmt bei Doppeltem die neuere Fassung', () => {
     const other: Device = { ...car, id: 'other', name: 'Zweitwagen' }

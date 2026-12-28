@@ -6,7 +6,8 @@ import type { Device, TrackerData, TrackerEvent } from '../domain/model.ts'
  */
 export interface TrackerStore {
   load(): Promise<TrackerData>
-  saveDevice(device: Device): Promise<void>
+  /** Speichert alle Geräte oder, bei einem Fehler, keines. */
+  saveDevices(devices: Device[]): Promise<void>
   /** Löscht das Gerät mit allen seinen Ereignissen. */
   deleteDevice(id: string): Promise<void>
   saveEvent(event: TrackerEvent): Promise<void>

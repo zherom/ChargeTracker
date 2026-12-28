@@ -5,7 +5,7 @@ import type { TrackerStore } from './storage/store.ts'
 
 /** Alle Aktionen melden zurück, ob das Speichern geklappt hat. */
 interface Tracker extends TrackerData {
-  saveDevice(device: Device): Promise<boolean>
+  saveDevices(devices: Device[]): Promise<boolean>
   deleteDevice(id: string): Promise<boolean>
   saveEvent(event: TrackerEvent): Promise<boolean>
   deleteEvent(id: string): Promise<boolean>
@@ -72,7 +72,7 @@ export function TrackerProvider({ openStore, children }: Props) {
 
     return {
       ...data,
-      saveDevice: (device) => change((s) => s.saveDevice(device)),
+      saveDevices: (devices) => change((s) => s.saveDevices(devices)),
       deleteDevice: (id) => change((s) => s.deleteDevice(id)),
       saveEvent: (event) => change((s) => s.saveEvent(event)),
       deleteEvent: (id) => change((s) => s.deleteEvent(id)),

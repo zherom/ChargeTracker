@@ -1,18 +1,33 @@
-import type { DeviceKind, EventType } from './domain/model.ts'
+import type { Device, DeviceKind, EventType } from './domain/model.ts'
 
 export const KIND_LABELS: Record<DeviceKind, string> = {
   gadget: 'Gadget mit Akku',
   battery: 'Gerät mit Batterien',
+  consumable: 'Verbrauchsmaterial',
   car: 'Benzinauto',
   emoto: 'E-Motorrad',
 }
 
-export const EVENT_LABELS: Record<EventType, string> = {
+const EVENT_LABELS: Record<Exclude<EventType, 'renewal'>, string> = {
   gadgetCharge: 'Ladung',
   batteryChange: 'Batteriewechsel',
   refuel: 'Tanken',
   emotoCharge: 'Ladung',
   emotoReading: 'Stand',
+}
+
+export function eventLabel(type: EventType, device: Device): string {
+  if (type !== 'renewal') return EVENT_LABELS[type]
+  return device.kind === 'consumable' && device.renewal === 'replace' ? 'Tausch' : 'Nachfüllen'
+}
+
+/** Name mit Gruppe, für alle Stellen, an denen die Gruppe nicht schon zu sehen ist. */
+export function fullName(device: Device): string {
+  return device.group ? `${device.group}: ${device.name}` : device.name
+}
+
+export function groupUrl(name: string): string {
+  return `/gruppe/${encodeURIComponent(name)}`
 }
 
 export function formatNumber(value: number, maximumFractionDigits = 0): string {

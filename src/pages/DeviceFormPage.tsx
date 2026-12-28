@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Field, NumberField } from '../components/Field.tsx'
+import { groupNames } from '../domain/groups.ts'
 import type { Device, DeviceKind, EMoto, TrackerEvent } from '../domain/model.ts'
 import { newEntry, touchEntry } from '../domain/newEntry.ts'
 import { findOdometerConflict, odometerPoints, START_POINT_ID } from '../domain/odometer.ts'
@@ -22,7 +23,7 @@ export function DeviceFormPage() {
 
 function DeviceForm({ device, events }: { device: Device | undefined; events: TrackerEvent[] }) {
   const navigate = useNavigate()
-  const { saveDevice } = useTracker()
+  const { devices, saveDevices } = useTracker()
   const [kind, setKind] = useState<DeviceKind>(device?.kind ?? 'gadget')
   const [errors, setErrors] = useState<FormErrors>({})
 
@@ -33,7 +34,7 @@ function DeviceForm({ device, events }: { device: Device | undefined; events: Tr
     const form = new FormReader(event.currentTarget)
     const entry = readDevice(form, kind, device, events)
     setErrors(form.errors)
-    if (form.valid && (await saveDevice(entry))) {
+    if (form.valid && (await saveDevices([entry]))) {
       await navigate(`/geraet/${entry.id}`, { replace: true })
     }
   }
@@ -63,6 +64,14 @@ function DeviceForm({ device, events }: { device: Device | undefined; events: Tr
         )}
 
         <Field name="name" label="Name" errors={errors} defaultValue={device?.name} />
+        <Field
+          name="group"
+          label="Gruppe (optional)"
+          hint="Geräte mit derselben Gruppe stehen in der Übersicht zusammen."
+          errors={errors}
+          suggestions={groupNames(devices)}
+          defaultValue={device?.group}
+        />
 
         {kind === 'gadget' && (
           <NumberField
@@ -89,6 +98,29 @@ function DeviceForm({ device, events }: { device: Device | undefined; events: Tr
               defaultValue={device?.kind === 'battery' ? device.batteryCount : 1}
             />
           </>
+        )}
+        {kind === 'consumable' && (
+          <fieldset className="choices">
+            <legend>Was du erfasst</legend>
+            <label>
+              <input
+                type="radio"
+                name="renewal"
+                value="refill"
+                defaultChecked={device?.kind !== 'consumable' || device.renewal === 'refill'}
+              />
+              Nachfüllen
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="renewal"
+                value="replace"
+                defaultChecked={device?.kind === 'consumable' && device.renewal === 'replace'}
+              />
+              Tausch
+            </label>
+          </fieldset>
         )}
         {kind === 'emoto' && (
           <EMotoFields moto={device?.kind === 'emoto' ? device : undefined} errors={errors} />
@@ -184,6 +216,7 @@ function readDevice(
   const base = {
     ...(existing ? touchEntry(existing) : newEntry()),
     name: form.requiredText('name'),
+    group: form.text('group') || undefined,
     note: form.text('note'),
   }
   switch (kind) {
@@ -204,6 +237,8 @@ function readDevice(
         batteryType: form.text('batteryType'),
         batteryCount: form.number('batteryCount', { integer: true, positive: true }),
       }
+    case 'consumable':
+      return { ...base, kind, renewal: form.text('renewal') === 'replace' ? 'replace' : 'refill' }
     case 'car':
       return { ...base, kind }
     case 'emoto': {

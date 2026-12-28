@@ -29,8 +29,9 @@ export async function openIndexedDbStore(name = 'chargetracker'): Promise<Tracke
       return { devices, events }
     },
 
-    async saveDevice(device) {
-      await db.put('devices', device)
+    async saveDevices(devices) {
+      const tx = db.transaction('devices', 'readwrite')
+      await Promise.all([...devices.map((device) => tx.store.put(device)), tx.done])
     },
 
     async deleteDevice(id) {

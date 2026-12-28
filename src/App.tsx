@@ -3,6 +3,7 @@ import { DataPage } from './pages/DataPage.tsx'
 import { DeviceFormPage } from './pages/DeviceFormPage.tsx'
 import { DevicePage } from './pages/DevicePage.tsx'
 import { EventFormPage } from './pages/EventFormPage.tsx'
+import { GroupPage } from './pages/GroupPage.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { OverviewPage } from './pages/OverviewPage.tsx'
 
@@ -28,6 +29,7 @@ export function App() {
           <Route path="/geraet/:deviceId/bearbeiten" element={<DeviceFormPage />} />
           <Route path="/geraet/:deviceId/neu/:type" element={<EventFormPage />} />
           <Route path="/geraet/:deviceId/ereignis/:eventId" element={<EventFormPage />} />
+          <Route path="/gruppe/:name" element={<GroupPage />} />
           <Route path="/daten" element={<DataPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

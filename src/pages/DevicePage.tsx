@@ -3,11 +3,12 @@ import { DeviceStatus } from '../components/DeviceStatus.tsx'
 import { chargedKwh } from '../domain/charge.ts'
 import { EVENT_TYPES, newestFirst, type Device, type TrackerEvent } from '../domain/model.ts'
 import {
-  EVENT_LABELS,
+  eventLabel,
   formatDateTime,
   formatDuration,
   formatNumber,
   formatPrice,
+  fullName,
   KIND_LABELS,
 } from '../format.ts'
 import { useTracker } from '../TrackerContext.tsx'
@@ -23,7 +24,7 @@ export function DevicePage() {
   const events = allEvents.filter((event) => event.deviceId === device.id).toSorted(newestFirst)
 
   async function remove(target: Device) {
-    const question = `„${target.name}“ mit allen Ereignissen (${events.length}) löschen?`
+    const question = `„${fullName(target)}“ mit allen Ereignissen (${events.length}) löschen?`
     if (window.confirm(question) && (await deleteDevice(target.id))) {
       await navigate('/', { replace: true })
     }
@@ -31,7 +32,10 @@ export function DevicePage() {
 
   return (
     <>
-      <p className="kicker">{KIND_LABELS[device.kind]}</p>
+      <p className="kicker">
+        {device.group && `${device.group} · `}
+        {KIND_LABELS[device.kind]}
+      </p>
       <h1>{device.name}</h1>
       <DeviceStatus device={device} events={events} />
       <p className="hint">{describeDevice(device)}</p>
@@ -44,7 +48,7 @@ export function DevicePage() {
             to={`/geraet/${device.id}/neu/${type}`}
             className={index === 0 ? 'button primary' : 'button'}
           >
-            {EVENT_LABELS[type]} erfassen
+            {eventLabel(type, device)} erfassen
           </Link>
         ))}
       </div>
@@ -84,6 +88,7 @@ function describeDevice(device: Device): string {
       return `Alle ${device.reminderIntervalDays} Tage laden`
     case 'battery':
       return `${device.batteryCount} × ${device.batteryType || 'Batterie'}`
+    case 'consumable':
     case 'car':
       return ''
     case 'emoto':
@@ -104,6 +109,8 @@ function describeEvent(event: TrackerEvent, device: Device): string {
       return 'Geladen'
     case 'batteryChange':
       return `Batterien gewechselt: ${event.brand}`
+    case 'renewal':
+      return device.kind === 'consumable' && device.renewal === 'replace' ? 'Getauscht' : 'Nachgefüllt'
     case 'refuel':
       return [
         `${formatNumber(event.liters, 2)} l zu ${formatPrice(event.pricePerLiter, 3)}/l`,
